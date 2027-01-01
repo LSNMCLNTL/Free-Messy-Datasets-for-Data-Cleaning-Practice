@@ -94,9 +94,6 @@ SELECT
 FROM duplicate_detection
 WHERE row_num>1;
 
-
-
-
 --REMOVE EXACT DUPLICATE RECORDS
 WITH duplicate_detection AS (
 
@@ -140,3 +137,42 @@ WHERE ctid IN (
     WHERE row_num > 1
 );
 
+--FOR CHECKING
+
+SELECT COUNT(*) AS total_rows
+FROM online_retail_cleaned; 
+-- original dataset 541909 
+-- after cancellation removal 532621
+-- extra duplicate rows were removed 5231
+-- total 527390
+
+SELECT
+    COUNT(*) AS total_rows,
+    COUNT(*) FILTER (
+        WHERE invoice_no ILIKE 'C%'
+    ) AS remaining_cancellations
+FROM online_retail_cleaned;
+
+SELECT
+    invoice_no,
+    stock_code,
+    description,
+    quantity,
+    invoice_date,
+    unit_price,
+    customer_id,
+    country,
+    COUNT(*) AS occurrences
+FROM online_retail_cleaned
+GROUP BY
+    invoice_no,
+    stock_code,
+    description,
+    quantity,
+    invoice_date,
+    unit_price,
+    customer_id,
+    country
+HAVING COUNT(*) > 1;
+
+SELECT * FROM online_retail_cleaned
