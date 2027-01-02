@@ -176,3 +176,114 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 SELECT * FROM online_retail_cleaned
+
+--check revenue for cancellation
+SELECT 
+SUM(quantity * unit_price),
+SUM(quantity * unit_price) FILTER (WHERE invoice_no ILIKE 'C%') as cancellation_revenue,
+SUM(quantity * unit_price) FILTER (WHERE invoice_no NOT ILIKE 'C%') as non_cancellation_revenue
+FROM online_retail;
+
+-- to check the number of negative_quantity records per category
+SELECT
+    COUNT(*) FILTER (
+        WHERE quantity < 0
+        AND invoice_no ILIKE 'C%'
+    ) AS cancellation_negative,
+
+    COUNT(*) FILTER (
+        WHERE quantity < 0
+        AND invoice_no NOT ILIKE 'C%'
+    ) AS non_cancellation_negative
+FROM online_retail;
+
+-- we concluded that all 1,336 non-cancellation records with negative quantities 
+-- have a unit_price of zero.
+SELECT
+    COUNT(*) AS total_records,
+    COUNT(*) FILTER (WHERE unit_price = 0) AS zero_price,
+    COUNT(*) FILTER (WHERE unit_price < 0) AS negative_price,
+    COUNT(*) FILTER (WHERE unit_price > 0) AS positive_price,
+    MIN(unit_price) AS min_price,
+    MAX(unit_price) AS max_price
+FROM online_retail
+WHERE quantity < 0
+AND invoice_no NOT ILIKE 'C%';
+
+-- we then check all the descriptions listed in the dataset
+SELECT
+    description,
+    COUNT(*) AS occurrences
+FROM online_retail
+WHERE quantity < 0
+AND invoice_no NOT ILIKE 'C%'
+GROUP BY description
+ORDER BY occurrences DESC;
+
+
+SELECT
+    invoice_no,
+    stock_code,
+    quantity,
+    invoice_date,
+    unit_price,
+    customer_id,
+    country
+FROM online_retail
+WHERE quantity < 0
+AND invoice_no NOT ILIKE 'C%'
+AND (description IS NULL OR TRIM(description) = '')
+LIMIT 20;
+
+SELECT 
+COUNT(*) FILTER (WHERE unit_price = 0 and quantity <0) as neg_qty,
+-- 1,336 negative quantities, suggesting stock adjustments, damages, missing items, and corrections.
+COUNT(*) FILTER (WHERE unit_price = 0 and quantity =0) as zero_qty,
+COUNT(*) FILTER (WHERE unit_price = 0 and quantity >0) as pos_qty
+-- 1,183 positive quantities, represent promotional items, samples, free products, or other transactions
+FROM online_retail;
+
+
+-- we notice - 592 out of 1,183 records (50.0%) have empty descriptions.
+-- Some descriptions suggest recovered inventory or stock adjustments.
+-- Some records contain recognizable product names, despite having zero unit prices.;
+
+SELECT
+description,
+count(*) as occurrences
+FROM online_retail
+WHERE unit_price = 0 and quantity > 0 
+group by description
+ORDER BY occurrences DESC; 
+
+-- 44 non-null customer id
+-- 2475 null customer id
+SELECT 
+COUNT(*) FILTER (WHERE customer_id IS NULL),
+COUNT(*) FILTER (WHERE customer_id IS NOT NULL)
+FROM online_retail
+WHERE unit_price = 0;
+
+-- an anomaly invoice no. with 12540 units with zero qty was found
+SELECT *
+FROM online_retail
+WHERE unit_price = 0 and customer_id iS NOT NULL
+ORDER BY quantity DESC
+LIMIT 10;
+
+
+-- all of the items from invoice no 564651 have zero qty 
+-- it maybe are complimentary goods or promotional transactions or special customer arrangements
+-- will check customer 14646 whether this customer has regular purchases
+SELECT *
+FROM online_retail
+WHERE invoice_no = '564651'
+ORDER BY quantity DESC;
+
+
+-- customer 14646 is an established customer
+-- invoice 564651 appears to be a promotional or isolated event in their purchasing history
+SELECT 
+*
+FROM online_retail
+WHERE customer_id = 14646 and unit_price = 0
